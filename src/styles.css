@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --mp-bg: #f3f1eb;
+  --mp-bg-elevated: #fffcf7;
+  --mp-bg-subtle: #e8e4db;
+  --mp-fg: #17181a;
+  --mp-fg-muted: #5f6460;
+  --mp-fg-subtle: #8a8e89;
+  --mp-border: color-mix(in oklab, var(--mp-fg) 12%, transparent);
+  --mp-border-strong: color-mix(in oklab, var(--mp-fg) 22%, transparent);
+  --mp-accent: #24362f;
+  --mp-accent-fg: #f4f1ea;
+  --mp-accent-soft: #d7e3dc;
+  --mp-danger: #9a3b32;
+  --mp-warn: #8a6a32;
+  --mp-ok: #2f6b4f;
+  --mp-chart-in: #3f6f5c;
+  --mp-chart-out: #8a7a5a;
+  --shadow-soft: 0 1px 0 color-mix(in oklab, var(--mp-fg) 6%, transparent),
+    0 12px 32px -20px color-mix(in oklab, var(--mp-fg) 18%, transparent);
+}
+
+.dark {
+  --mp-bg: #0b0c0d;
+  --mp-bg-elevated: #141516;
+  --mp-bg-subtle: #1c1e1f;
+  --mp-fg: #ecece8;
+  --mp-fg-muted: #9aa09a;
+  --mp-fg-subtle: #6f746f;
+  --mp-border: color-mix(in oklab, var(--mp-fg) 11%, transparent);
+  --mp-border-strong: color-mix(in oklab, var(--mp-fg) 20%, transparent);
+  --mp-accent: #c5d5c8;
+  --mp-accent-fg: #0b0c0d;
+  --mp-accent-soft: color-mix(in oklab, #c5d5c8 16%, transparent);
+  --mp-danger: #d98980;
+  --mp-warn: #d2b57a;
+  --mp-ok: #8fbfa3;
+  --mp-chart-in: #8fbfa3;
+  --mp-chart-out: #c4b394;
+  --shadow-soft: 0 1px 0 color-mix(in oklab, var(--mp-fg) 8%, transparent),
+    0 18px 40px -24px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-background: var(--mp-bg);
+  --color-foreground: var(--mp-fg);
+  --color-card: var(--mp-bg-elevated);
+  --color-card-foreground: var(--mp-fg);
+  --color-popover: var(--mp-bg-elevated);
+  --color-popover-foreground: var(--mp-fg);
+  --color-primary: var(--mp-accent);
+  --color-primary-foreground: var(--mp-accent-fg);
+  --color-secondary: var(--mp-bg-subtle);
+  --color-secondary-foreground: var(--mp-fg);
+  --color-muted: var(--mp-bg-subtle);
+  --color-muted-foreground: var(--mp-fg-muted);
+  --color-accent: var(--mp-accent-soft);
+  --color-accent-foreground: var(--mp-fg);
+  --color-destructive: var(--mp-danger);
+  --color-border: var(--mp-border);
+  --color-input: var(--mp-border);
+  --color-ring: var(--mp-accent);
+  --color-ok: var(--mp-ok);
+  --color-warn: var(--mp-warn);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--mp-bg);
+    color: var(--mp-fg);
+    font-family: var(--font-sans);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+* {
+  border-color: var(--mp-border);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--mp-accent) 35%, transparent);
+}
+
+.email-body a {
+  color: var(--mp-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

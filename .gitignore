@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+*.local
+
+# Vite / Nitro
+.grok/preview.pid
+.grok/preview.log
+.grok/dev.log
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Env (platform injects DATABASE_URL — never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Misc
+coverage/
+.nyc_output/
+
+# Stray / generated
+{}
+.tanstack/
+.vercel/

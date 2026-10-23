@@ -22,7 +22,6 @@ import type {
 import { z } from "zod";
 
 const idSchema = z.string().trim().min(1).max(200);
-const emailSchema = z.string().trim().toLowerCase().email().max(320);
 const nonEmptyText = (max: number) => z.string().trim().min(1).max(max);
 const templateInputSchema = z.object({
   id: idSchema.optional(),
@@ -32,15 +31,6 @@ const templateInputSchema = z.object({
   isHtml: z.boolean().optional(),
   signatureId: idSchema.nullable().optional(),
 });
-const sendModeSchema = z.enum(["send", "draft"]);
-const sendInputSchema = z.object({
-  to: emailSchema,
-  subject: nonEmptyText(998).refine((value) => !/[\r\n]/.test(value), "Invalid subject."),
-  body: z.string().min(1).max(100_000),
-  html: z.boolean().optional(),
-  mode: sendModeSchema.optional(),
-});
-
 function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (!result.success) throw new Error("Invalid request data.");

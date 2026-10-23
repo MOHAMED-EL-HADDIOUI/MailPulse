@@ -3,6 +3,17 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { ensureUser, mapSettings } from "@/lib/mailpulse/db.server";
 import type { AppSettings, SyncDepth } from "@/lib/mailpulse/types";
+import { z } from "zod";
+
+const personalizationInputSchema = z.object({
+  action: z.enum(["intro", "rewrite", "shorter", "warmer", "direct", "grammar", "translate"]),
+  text: z.string().max(2000).optional(),
+  firstName: z.string().max(2000).optional(),
+  company: z.string().max(2000).optional(),
+  position: z.string().max(2000).optional(),
+  notes: z.string().max(2000).optional(),
+  language: z.enum(["French", "English", "Spanish", "German", "Italian", "Portuguese", "Dutch", "Arabic"]).optional(),
+});
 
 export const getSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -60,22 +71,7 @@ export const saveSettings = createServerFn({ method: "POST" })
 
 export const generatePersonalization = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: {
-    action:
-      | "intro"
-      | "rewrite"
-      | "shorter"
-      | "warmer"
-      | "direct"
-      | "grammar"
-      | "translate";
-    text?: string;
-    firstName?: string;
-    company?: string;
-    position?: string;
-    notes?: string;
-    language?: string;
-  }) => input)
+  .validator((input: unknown) => personalizationInputSchema.parse(input))
   .handler(async ({ context, data }): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
     // Validators are passthrough — enforce the unions at runtime. In particular
     // `language` is interpolated into the instruction sentence, so free text

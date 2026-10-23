@@ -16,7 +16,6 @@ import type {
   Campaign,
   CampaignRecipient,
   EmailTemplate,
-  SendMode,
   Signature,
 } from "@/lib/mailpulse/types";
 import { z } from "zod";
@@ -30,6 +29,38 @@ const templateInputSchema = z.object({
   bodyTemplate: z.string().min(1).max(100_000),
   isHtml: z.boolean().optional(),
   signatureId: idSchema.nullable().optional(),
+});
+const idInputSchema = z.object({ id: idSchema });
+const signatureInputSchema = z.object({
+  id: idSchema.optional(),
+  name: nonEmptyText(200),
+  body: z.string().min(1).max(100_000),
+  isDefault: z.boolean().optional(),
+});
+const campaignListSchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  status: z.string().trim().max(40).optional(),
+  listId: idSchema.optional(),
+  templateId: idSchema.optional(),
+  replyStatus: z.enum(["replied", "unreplied", "all"]).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+});
+const campaignDraftSchema = z.object({
+  id: idSchema.optional(),
+  name: nonEmptyText(200),
+  templateId: idSchema,
+  listId: idSchema,
+  sendMode: z.enum(["send", "draft"]).optional(),
+  delayMs: z.number().finite().min(0).max(3_600_000).optional(),
+  maxRecipients: z.number().finite().int().min(0).max(2000).optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  fromIdentity: z.string().email().nullable().optional(),
+});
+const controlCampaignSchema = z.object({
+  id: idSchema,
+  action: z.enum(["send", "draft", "pause", "resume", "cancel", "schedule"]),
+  scheduledAt: z.string().datetime().optional(),
 });
 function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
@@ -80,7 +111,7 @@ export const saveTemplate = createServerFn({ method: "POST" })
 
 export const deleteTemplate = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id: string }) => input)
+  .validator((input: unknown) => parseInput(idInputSchema, input))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await sql`delete from mp_templates where id = ${data.id} and user_id = ${context.userId}`;
@@ -89,7 +120,7 @@ export const deleteTemplate = createServerFn({ method: "POST" })
 
 export const duplicateTemplate = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id: string }) => input)
+  .validator((input: unknown) => parseInput(idInputSchema, input))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const rows = await sql<Record<string, unknown>>`
@@ -122,7 +153,7 @@ export const listSignatures = createServerFn({ method: "GET" })
 
 export const saveSignature = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id?: string; name: string; body: string; isDefault?: boolean }) => input)
+  .validator((input: unknown) => parseInput(signatureInputSchema, input))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     if (data.isDefault) {
@@ -146,15 +177,7 @@ export const saveSignature = createServerFn({ method: "POST" })
 
 export const listCampaigns = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: {
-    q?: string;
-    status?: string;
-    listId?: string;
-    templateId?: string;
-    replyStatus?: "replied" | "unreplied" | "all";
-    from?: string;
-    to?: string;
-  }) => input)
+  .validator((input: unknown) => parseInput(campaignListSchema, input))
   .handler(async ({ context, data }): Promise<Campaign[]> => {
     await ensureUser(context.userId);
     const sql = await getSql();
@@ -186,7 +209,7 @@ export const listCampaigns = createServerFn({ method: "POST" })
 
 export const getCampaign = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id: string }) => input)
+  .validator((input: unknown) => parseInput(idInputSchema, input))
   .handler(async ({ context, data }): Promise<{
     campaign: Campaign | null;
     recipients: CampaignRecipient[];
@@ -201,18 +224,6 @@ export const getCampaign = createServerFn({ method: "POST" })
     `;
     return { campaign: mapCampaign(rows[0]), recipients: recips.map(mapRecipient) };
   });
-
-type CampaignDraftInput = {
-  id?: string;
-  name: string;
-  templateId: string;
-  listId: string;
-  sendMode?: SendMode;
-  delayMs?: number;
-  maxRecipients?: number;
-  scheduledAt?: string | null;
-  fromIdentity?: string | null;
-};
 
 async function knownSendAsEmails(userId: string): Promise<string[]> {
   const sql = await getSql();
@@ -312,7 +323,7 @@ async function generateRecipients(userId: string, campaignId: string, templateId
 
 export const saveCampaign = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: CampaignDraftInput) => input)
+  .validator((input: unknown) => parseInput(campaignDraftSchema, input))
   .handler(async ({ context, data }): Promise<Campaign> => {
     const sql = await getSql();
     const [settings] = await sql<{ send_delay_ms: number; max_campaign_size: number }>`
@@ -375,7 +386,7 @@ export const saveCampaign = createServerFn({ method: "POST" })
 
 export const dryRunCampaign = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id: string }) => input)
+  .validator((input: unknown) => parseInput(idInputSchema, input))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const rows = await sql<Record<string, unknown>>`
@@ -398,11 +409,7 @@ export const dryRunCampaign = createServerFn({ method: "POST" })
 
 export const controlCampaign = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: {
-    id: string;
-    action: "send" | "draft" | "pause" | "resume" | "cancel" | "schedule";
-    scheduledAt?: string;
-  }) => input)
+  .validator((input: unknown) => parseInput(controlCampaignSchema, input))
   .handler(async ({ context, data }): Promise<Campaign> => {
     const sql = await getSql();
     const rows = await sql<Record<string, unknown>>`
@@ -454,7 +461,7 @@ export const controlCampaign = createServerFn({ method: "POST" })
 
 export const tickCampaign = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { id: string }) => input)
+  .validator((input: unknown) => parseInput(idInputSchema, input))
   .handler(async ({ context, data }): Promise<{
     campaign: Campaign;
     processed: number;

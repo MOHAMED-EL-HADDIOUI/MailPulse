@@ -87,6 +87,9 @@ export function sanitizeEmailHtml(html: string): string {
         if (!allowed.has(name)) continue;
         const value = match[3] ?? match[4] ?? match[5] ?? "";
         if ((name === "href" || name === "src") && !isSafeUrl(value)) continue;
+        // Block remote images to prevent tracking pixels and unsolicited fetches;
+        // inline CID images remain available for synced Gmail messages.
+        if (tag === "img" && name === "src" && !/^cid:/i.test(value.trim())) continue;
         if (name === "target") {
           attrs.push(`target="_blank" rel="noopener noreferrer"`);
           continue;

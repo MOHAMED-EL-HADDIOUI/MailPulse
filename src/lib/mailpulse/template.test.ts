@@ -55,14 +55,22 @@ describe("template rendering", () => {
 });
 
 describe("html sanitizer", () => {
-  it("strips scripts and event handlers", () => {
+  it("strips scripts, event handlers, and remote image sources", () => {
     const dirty =
       '<p onclick="alert(1)">Hi</p><script>alert(1)</script><a href="javascript:alert(1)">x</a><img src="https://ok.example/a.png">';
     const clean = sanitizeEmailHtml(dirty);
     assert.doesNotMatch(clean, /script/i);
     assert.doesNotMatch(clean, /onclick/i);
     assert.doesNotMatch(clean, /javascript:/i);
-    assert.match(clean, /img/);
+    assert.match(clean, /<img>/);
+  });
+
+  it("rejects encoded dangerous URL schemes but preserves CID images", () => {
+    const clean = sanitizeEmailHtml(
+      '<a href="java&#x73;cript:alert(1)">bad</a><img src="cid:logo-1">',
+    );
+    assert.doesNotMatch(clean, /href=/i);
+    assert.match(clean, /<img src="cid:logo-1">/);
   });
 });
 

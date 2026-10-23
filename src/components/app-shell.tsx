@@ -181,6 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setPalette(true)}
+              aria-label={t("search.placeholder")}
               className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground hover:bg-secondary/60 md:max-w-md"
             >
               <Search className="size-4 shrink-0" />

@@ -104,16 +104,16 @@ export function TemplateEditor({ id }: { id?: string }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-3">
           <div className="grid gap-1">
-            <Label>Template name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="template-name">Template name</Label>
+            <Input id="template-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-1">
-            <Label>Subject</Label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+            <Label htmlFor="template-subject">Subject</Label>
+            <Input id="template-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>
           <div className="grid gap-1">
-            <Label>Body</Label>
-            <Textarea className="min-h-72 font-mono text-[13px]" value={body} onChange={(e) => setBody(e.target.value)} />
+            <Label htmlFor="template-body">Body</Label>
+            <Textarea id="template-body" className="min-h-72 font-mono text-[13px]" value={body} onChange={(e) => setBody(e.target.value)} />
           </div>
           <div className="flex flex-wrap gap-1">
             {TEMPLATE_VARS.map((v) => (

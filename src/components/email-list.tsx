@@ -56,11 +56,13 @@ export function EmailExplorer({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="from: to: subject: or any text"
+          aria-label="Search messages"
           className="sm:max-w-md"
         />
         <button
           type="button"
           onClick={() => setUnread((v) => !v)}
+          aria-pressed={unread}
           className={cn(
             "h-10 rounded-md border px-3 text-sm",
             unread ? "border-primary bg-accent" : "border-border",

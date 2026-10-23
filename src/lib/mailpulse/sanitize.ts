@@ -36,10 +36,25 @@ const ALLOWED_ATTR: Record<string, Set<string>> = {
   th: new Set(["colspan", "rowspan"]),
 };
 
+function decodeUrlEntities(value: string): string {
+  return value
+    .replace(/&#(x[0-9a-f]+|[0-9]+);?/gi, (_, encoded: string) => {
+      const isHex = encoded[0].toLowerCase() === "x";
+      const codePoint = Number.parseInt(encoded.slice(isHex ? 1 : 0), isHex ? 16 : 10);
+      return Number.isSafeInteger(codePoint) ? String.fromCodePoint(codePoint) : "";
+    })
+    .replace(/&colon;?/gi, ":");
+}
+
 function isSafeUrl(value: string): boolean {
-  const trimmed = value.trim();
+  const trimmed = decodeUrlEntities(value).trim();
   if (!trimmed) return false;
-  const lower = trimmed.toLowerCase();
+  const lower = [...trimmed.toLowerCase()]
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return (code > 31 && code !== 127 && code !== 160) || character === "\n";
+    })
+    .join("");
   if (
     lower.startsWith("javascript:") ||
     lower.startsWith("data:") ||

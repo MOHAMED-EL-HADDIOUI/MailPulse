@@ -19,6 +19,33 @@ import type {
   SendMode,
   Signature,
 } from "@/lib/mailpulse/types";
+import { z } from "zod";
+
+const idSchema = z.string().trim().min(1).max(200);
+const emailSchema = z.string().trim().toLowerCase().email().max(320);
+const nonEmptyText = (max: number) => z.string().trim().min(1).max(max);
+const templateInputSchema = z.object({
+  id: idSchema.optional(),
+  name: nonEmptyText(200),
+  subjectTemplate: nonEmptyText(998),
+  bodyTemplate: z.string().min(1).max(100_000),
+  isHtml: z.boolean().optional(),
+  signatureId: idSchema.nullable().optional(),
+});
+const sendModeSchema = z.enum(["send", "draft"]);
+const sendInputSchema = z.object({
+  to: emailSchema,
+  subject: nonEmptyText(998).refine((value) => !/[\r\n]/.test(value), "Invalid subject."),
+  body: z.string().min(1).max(100_000),
+  html: z.boolean().optional(),
+  mode: sendModeSchema.optional(),
+});
+
+function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new Error("Invalid request data.");
+  return result.data;
+}
 
 export const listTemplates = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -33,14 +60,7 @@ export const listTemplates = createServerFn({ method: "GET" })
 
 export const saveTemplate = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: {
-    id?: string;
-    name: string;
-    subjectTemplate: string;
-    bodyTemplate: string;
-    isHtml?: boolean;
-    signatureId?: string | null;
-  }) => input)
+  .validator((input: unknown) => parseInput(templateInputSchema, input))
   .handler(async ({ context, data }): Promise<EmailTemplate> => {
     const sql = await getSql();
     if (data.id) {
@@ -467,10 +487,16 @@ export const tickCampaign = createServerFn({ method: "POST" })
     }
 
     const pending = await sql<Record<string, unknown>>`
-      select * from mp_campaign_recipients
-      where campaign_id = ${data.id} and status = 'PENDING'
-      order by email
-      limit 1
+      update mp_campaign_recipients
+      set status = 'PROCESSING', updated_at = now()
+      where id = (
+        select id from mp_campaign_recipients
+        where campaign_id = ${data.id} and status = 'PENDING'
+        order by email
+        limit 1
+        for update skip locked
+      )
+      returning *
     `;
     if (!pending[0]) {
       await sql`
@@ -503,10 +529,6 @@ export const tickCampaign = createServerFn({ method: "POST" })
     if (lastSent?.last && Date.now() - new Date(lastSent.last).getTime() < minDelayMs) {
       return { campaign, processed: 0, done: false };
     }
-
-    await sql`
-      update mp_campaign_recipients set status = ${"PROCESSING"}, updated_at = now() where id = ${recip.id}
-    `;
 
     const payload = {
       to: recip.email,

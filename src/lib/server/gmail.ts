@@ -33,6 +33,15 @@ import type {
   SyncDepth,
   SyncJob,
 } from "@/lib/mailpulse/types";
+import { z } from "zod";
+
+const directEmailSchema = z.object({
+  to: z.string().trim().toLowerCase().email().max(320),
+  subject: z.string().trim().min(1).max(998).refine((value) => !/[\r\n]/.test(value), "Invalid subject."),
+  body: z.string().min(1).max(100_000),
+  html: z.boolean().optional(),
+  mode: z.enum(["send", "draft"]).optional(),
+});
 
 const okConnector: ConnectorUiState = { kind: "ok" };
 
@@ -453,7 +462,11 @@ export const getSyncJobs = createServerFn({ method: "GET" })
 
 export const sendSingleEmail = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: { to: string; subject: string; body: string; html?: boolean; mode?: "send" | "draft" }) => input)
+  .validator((input: unknown) => {
+    const result = directEmailSchema.safeParse(input);
+    if (!result.success) throw new Error("Invalid email request.");
+    return result.data;
+  })
   .handler(async ({ context, data }) => {
     // Validators are passthrough — an unknown mode must not fall through to
     // "send" (fail-open). Only the two real modes reach the Gmail call.

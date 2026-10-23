@@ -476,6 +476,29 @@ export const tickCampaign = createServerFn({ method: "POST" })
       return { campaign, processed: 0, done: campaign.status === "COMPLETED" };
     }
 
+    // Check the cap and send-rate gate before claiming a recipient. Claiming first
+    // would leave a recipient stuck in PROCESSING whenever the tick is throttled.
+    const sentSoFar = campaign.sentCount;
+    if (sentSoFar >= campaign.maxRecipients) {
+      await sql`
+        update mp_campaigns set status = ${"COMPLETED"}, completed_at = now(), last_error = ${"Reached maximum campaign size"}, updated_at = now()
+        where id = ${data.id}
+      `;
+      const next = await sql<Record<string, unknown>>`select * from mp_campaigns where id = ${data.id}`;
+      return { campaign: mapCampaign(next[0]), processed: 0, done: true };
+    }
+
+    // Server-side send-rate gate: the UI paces itself, but a tight loop of
+    // direct tick calls must not bypass the delay (Gmail quota / account ban).
+    // Floor of 1s so a stored delayMs of 0 can't become a tight send loop.
+    const minDelayMs = Math.max(1000, campaign.delayMs || 0);
+    const [lastSent] = await sql<{ last: string | null }>`
+      select max(sent_at) as last from mp_campaign_recipients where campaign_id = ${data.id}
+    `;
+    if (lastSent?.last && Date.now() - new Date(lastSent.last).getTime() < minDelayMs) {
+      return { campaign, processed: 0, done: false };
+    }
+
     const pending = await sql<Record<string, unknown>>`
       update mp_campaign_recipients
       set status = 'PROCESSING', updated_at = now()
@@ -499,27 +522,6 @@ export const tickCampaign = createServerFn({ method: "POST" })
     }
 
     const recip = mapRecipient(pending[0]);
-    const sentSoFar = campaign.sentCount;
-    if (sentSoFar >= campaign.maxRecipients) {
-      await sql`
-        update mp_campaigns set status = ${"COMPLETED"}, completed_at = now(), last_error = ${"Reached maximum campaign size"}, updated_at = now()
-        where id = ${data.id}
-      `;
-      const next = await sql<Record<string, unknown>>`select * from mp_campaigns where id = ${data.id}`;
-      return { campaign: mapCampaign(next[0]), processed: 0, done: true };
-    }
-
-    // Server-side send-rate gate: the UI paces itself, but a tight loop of
-    // direct tick calls must not bypass the delay (Gmail quota / account ban).
-    // Floor of 1s so a stored delayMs of 0 can't become a tight send loop.
-    const minDelayMs = Math.max(1000, campaign.delayMs || 0);
-    const [lastSent] = await sql<{ last: string | null }>`
-      select max(sent_at) as last from mp_campaign_recipients where campaign_id = ${data.id}
-    `;
-    if (lastSent?.last && Date.now() - new Date(lastSent.last).getTime() < minDelayMs) {
-      return { campaign, processed: 0, done: false };
-    }
-
     const payload = {
       to: recip.email,
       subject: recip.personalizedSubject || "",
